@@ -1,0 +1,83 @@
+/* static/style.css */
+
+body {
+    font-family: 'Tahoma', 'Vazir', sans-serif;
+    background-color: #f8f9fa;
+}
+
+.hover-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hover-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15) !important;
+}
+
+.table th {
+    white-space: nowrap;
+    font-size: 0.9rem;
+}
+
+.table td {
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.table-responsive {
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.navbar-brand {
+    font-weight: bold;
+    font-size: 1.3rem;
+}
+
+.btn {
+    border-radius: 8px;
+}
+
+.alert {
+    border-radius: 10px;
+}
+
+footer {
+    margin-top: auto;
+}
+
+/* اسکرول‌بار سفارشی */
+.table-responsive::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+    background: #a1a1a1;
+}
+
+/* پاسخگو برای موبایل */
+@media (max-width: 768px) {
+    .table td, .table th {
+        font-size: 0.7rem;
+        padding: 0.3rem 0.2rem;
+    }
+    
+    .card-title {
+        font-size: 1rem;
+    }
+    
+    h1.display-5 {
+        font-size: 1.5rem;
+    }
+}

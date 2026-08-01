@@ -1,0 +1,7 @@
+# .htaccess
+PassengerEnabled On
+PassengerAppRoot /home/mostafa2/main
+PassengerBaseURI /
+PassengerPython /home/mostafa2/virtualenv/main/3.12/bin/python
+PassengerStartupFile passenger_wsgi.py
+PassengerFriendlyErrorPages On

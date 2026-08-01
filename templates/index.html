@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}صفحه اصلی{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h1 class="display-5">لیست صندوق‌ها</h1>
+        <p class="text-muted">برای مشاهده جزئیات هر صندوق کلیک کنید یا فایل اکسل را از سایت اصلی دانلود کنید</p>
+    </div>
+    <div class="col-auto">
+        <a href="{{ url_for('export_all_data') }}" class="btn btn-success btn-lg">
+            خروجی همه
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    {% for fund in funds %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100 shadow-sm hover-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <a href="{{ url_for('fund_detail', fund_name=fund.name) }}" class="text-decoration-none">
+                        {{ fund.name_persian }}
+                    </a>
+                </h5>
+                <h6 class="card-subtitle mb-2 text-muted">{{ fund.name }}</h6>
+                
+                <div class="mt-3">
+                    <div class="row g-0">
+                        <div class="col-6">
+                            <small class="text-muted">تعداد رکوردها</small>
+                            <div class="fw-bold">{{ fund.total_records }}</div>
+                        </div>
+                        <div class="col-6">
+                            <small class="text-muted">آخرین تاریخ</small>
+                            <div class="fw-bold">{{ fund.latest_date or '-' }}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <a href="{{ url_for('fund_detail', fund_name=fund.name) }}" class="btn btn-outline-primary btn-sm">
+                        جزئیات
+                    </a>
+                    <a href="{{ fund.download_url }}" target="_blank" class="btn btn-outline-success btn-sm">
+                        دانلود از سایت
+                    </a>
+                    {% if fund.file_exists %}
+                    <a href="{{ url_for('export_data', fund_name=fund.name) }}" class="btn btn-outline-secondary btn-sm">
+                        خروجی
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="alert alert-info mt-4">
+    <strong>نکته:</strong> برای به‌روزرسانی اطلاعات هر صندوق، فایل اکسل را از سایت اصلی دانلود کرده و در صفحه جزئیات آن آپلود کنید.
+</div>
+{% endblock %}
