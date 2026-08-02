@@ -1,0 +1,68 @@
+<!-- templates/upload_form.html -->
+{% extends "base.html" %}
+
+{% block title %}آپلود فایل برای {{ fund.name_persian }}{% endblock %}
+
+{% block content %}
+<h2>📤 آپلود فایل اکسل برای صندوق {{ fund.name_persian }}</h2>
+
+<div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 20px 0;">
+    <p><strong>🆔 کلید صندوق:</strong> {{ fund_key }}</p>
+    <p><strong>🌐 لینک دانلود از سایت اصلی:</strong> <a href="{{ fund.url }}" target="_blank">{{ fund.url }}</a></p>
+    <p><strong>📝 راهنمایی:</strong></p>
+    <ul>
+        <li>فایل اکسل را از سایت اصلی دانلود کنید.</li>
+        <li>سپس همان فایل را از طریق فرم زیر در سیستم آپلود کنید.</li>
+        <li>فرمت‌های مجاز: <strong>xlsx, xls, xlsm</strong></li>
+        <li>حداکثر حجم: <strong>16 مگابایت</strong></li>
+    </ul>
+</div>
+
+<div style="background: white; padding: 30px; border-radius: 10px; border: 2px dashed #ddd;">
+    <form method="POST" enctype="multipart/form-data" style="text-align: center;">
+        <div style="margin: 20px 0;">
+            <label for="excel_file" style="display: block; font-weight: bold; margin-bottom: 10px;">
+                📁 انتخاب فایل اکسل
+            </label>
+            <input type="file" 
+                   name="excel_file" 
+                   id="excel_file" 
+                   accept=".xlsx,.xls,.xlsm"
+                   required
+                   style="display: block; margin: 0 auto; padding: 10px; border: 1px solid #ddd; border-radius: 5px; width: 100%; max-width: 400px;">
+        </div>
+        
+        <div style="margin-top: 20px;">
+            <button type="submit" class="btn btn-success" style="padding: 12px 40px; font-size: 16px;">
+                📤 آپلود فایل
+            </button>
+            <a href="{{ url_for('show_fund_detail', fund_key=fund_key) }}" class="btn" style="background: #6c757d;">
+                ↩️ بازگشت
+            </a>
+        </div>
+    </form>
+</div>
+
+<div id="fileInfo" style="margin-top: 20px; padding: 15px; background: #e7f3ff; border-radius: 10px; display: none;">
+    <h4>📋 اطلاعات فایل انتخاب شده:</h4>
+    <p><strong>نام فایل:</strong> <span id="fileName"></span></p>
+    <p><strong>حجم:</strong> <span id="fileSize"></span></p>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('excel_file').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const fileInfo = document.getElementById('fileInfo');
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+            fileInfo.style.display = 'block';
+        } else {
+            document.getElementById('fileInfo').style.display = 'none';
+        }
+    });
+</script>
+{% endblock %}

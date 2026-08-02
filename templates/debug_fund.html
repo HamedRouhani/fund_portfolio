@@ -1,0 +1,90 @@
+<!-- templates/debug_fund.html -->
+{% extends "base.html" %}
+
+{% block title %}دیباگ صندوق {{ fund.name_persian }}{% endblock %}
+
+{% block content %}
+<h2>🐛 دیباگ صندوق {{ fund.name_persian }}</h2>
+
+<div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 20px 0;">
+    <h4>📋 اطلاعات فایل</h4>
+    <p><strong>کلید:</strong> {{ fund_key }}</p>
+    <p><strong>مسیر فایل:</strong> {{ file_path }}</p>
+    <p><strong>اندازه فایل:</strong> {{ file_size }} بایت</p>
+</div>
+
+{% if data %}
+<div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin: 20px 0;">
+    <h4>📊 ساختار داده</h4>
+    <p><strong>تعداد ردیف:</strong> {{ data|length }}</p>
+    <p><strong>ستون‌ها:</strong> {{ data.columns|join(', ') }}</p>
+    
+    <h5 style="margin-top: 20px;">🔍 نمونه داده (5 ردیف اول):</h5>
+    <div style="overflow-x: auto; max-height: 300px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px;">
+        {{ data.head(5).to_html(classes='dataframe', border=0)|safe }}
+    </div>
+</div>
+
+<div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin: 20px 0;">
+    <h4>📈 آمار توصیفی</h4>
+    <div style="overflow-x: auto; max-height: 300px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px;">
+        {{ data.describe().to_html(classes='dataframe', border=0)|safe }}
+    </div>
+</div>
+
+<div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin: 20px 0;">
+    <h4>📋 اطلاعات دارایی‌ها</h4>
+    {% set asset_cols = [] %}
+    {% for col in data.columns %}
+        {% if '_مبلغ' in col %}
+            {% set _ = asset_cols.append(col) %}
+        {% endif %}
+    {% endfor %}
+    <p><strong>تعداد دارایی‌ها:</strong> {{ asset_cols|length }}</p>
+    <ul>
+    {% for col in asset_cols %}
+        <li>{{ col.replace('_مبلغ', '') }}</li>
+    {% endfor %}
+    </ul>
+</div>
+{% else %}
+<div style="background: #f8d7da; color: #721c24; padding: 20px; border-radius: 10px;">
+    <p>هیچ داده‌ای یافت نشد</p>
+</div>
+{% endif %}
+
+<div style="margin: 20px 0;">
+    <a href="{{ url_for('show_fund_detail', fund_key=fund_key) }}" class="btn btn-info">🔙 بازگشت به جزئیات</a>
+    <a href="{{ url_for('show_funds') }}" class="btn">📋 لیست صندوق‌ها</a>
+</div>
+
+<style>
+    .dataframe {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        font-family: 'Tahoma', 'Arial', sans-serif;
+    }
+    .dataframe th {
+        background: #6c757d;
+        color: white;
+        padding: 8px 10px;
+        text-align: right;
+        border: 1px solid #ddd;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+    .dataframe td {
+        padding: 6px 10px;
+        border: 1px solid #ddd;
+        text-align: right;
+    }
+    .dataframe tr:nth-child(even) {
+        background: #f8f9fa;
+    }
+    .dataframe tr:hover {
+        background: #e8f0fe;
+    }
+</style>
+{% endblock %}

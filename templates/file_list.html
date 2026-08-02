@@ -1,0 +1,46 @@
+<!-- templates/file_list.html -->
+{% extends "base.html" %}
+
+{% block title %}لیست فایل‌های آپلود شده{% endblock %}
+
+{% block content %}
+<h2>📁 لیست فایل‌های آپلود شده</h2>
+
+{% if files %}
+<div style="overflow-x: auto; margin: 20px 0;">
+    <table style="width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden;">
+        <thead>
+            <tr style="background: #667eea; color: white;">
+                <th style="padding: 12px; text-align: right;">کلید صندوق</th>
+                <th style="padding: 12px; text-align: right;">نام فایل</th>
+                <th style="padding: 12px; text-align: right;">حجم</th>
+                <th style="padding: 12px; text-align: right;">تاریخ بروزرسانی</th>
+                <th style="padding: 12px; text-align: center;">عملیات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for file in files %}
+            <tr style="border-bottom: 1px solid #eee;">
+                <td style="padding: 12px;"><strong>{{ file.fund_key }}</strong></td>
+                <td style="padding: 12px;">{{ file.filename }}</td>
+                <td style="padding: 12px;">{{ (file.size / 1024 / 1024)|round(2) }} MB</td>
+                <td style="padding: 12px;">{{ file.modified.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td style="padding: 12px; text-align: center;">
+                    <a href="{{ url_for('download_fund_excel', fund_key=file.fund_key) }}" class="btn btn-info" style="padding: 5px 10px; font-size: 12px;">⬇️ دانلود</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div style="background: #f8f9fa; padding: 40px; text-align: center; border-radius: 10px;">
+    <p style="font-size: 18px; color: #666;">📭 هیچ فایلی آپلود نشده است</p>
+    <p style="color: #999; margin-top: 10px;">برای آپلود فایل، به صفحه <a href="{{ url_for('show_funds') }}">لیست صندوق‌ها</a> بروید.</p>
+</div>
+{% endif %}
+
+<div style="margin-top: 20px;">
+    <a href="{{ url_for('show_funds') }}" class="btn">📋 بازگشت به لیست صندوق‌ها</a>
+</div>
+{% endblock %}

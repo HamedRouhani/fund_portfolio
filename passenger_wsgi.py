@@ -2,27 +2,31 @@
 import sys
 import os
 
-# تنظیم مسیر پروژه
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, PROJECT_DIR)
+# اضافه کردن مسیر پروژه به sys.path
+project_path = os.path.dirname(os.path.abspath(__file__))
+if project_path not in sys.path:
+    sys.path.insert(0, project_path)
 
-# تنظیم مسیر محیط مجازی
-VENV_SITE = '/home/mostafa2/virtualenv/main/3.12/lib/python3.12/site-packages'
-if os.path.exists(VENV_SITE):
-    sys.path.insert(0, VENV_SITE)
+# تنظیم متغیرهای محیطی قبل از ایمپورت
+os.environ['OPENBLAS_NUM_THREADS'] = '1'
+os.environ['OMP_NUM_THREADS'] = '1'
+os.environ['MKL_NUM_THREADS'] = '1'
+os.environ['NUMEXPR_NUM_THREADS'] = '1'
 
-# تنظیم encoding برای محیط هاست
-import sys
-if sys.stdout.encoding != 'UTF-8':
-    try:
-        sys.stdout.reconfigure(encoding='utf-8')
-    except:
-        pass
-
-# از main.py import کن
 try:
+    # ایمپورت اپلیکیشن
     from main import app as application
-    print("Application loaded successfully")
+    print("[OK] Application loaded successfully")
 except Exception as e:
-    print("Error loading application: {}".format(e))
-    raise
+    print(f"[ERROR] Failed to load application: {e}")
+    # ایجاد یک اپلیکیشن ساده برای نمایش خطا
+    from flask import Flask
+    application = Flask(__name__)
+    
+    @application.route('/')
+    def error_page():
+        return f"""
+        <h1>Application Error</h1>
+        <p>Error: {str(e)}</p>
+        <p>Please check the logs for more details.</p>
+        """

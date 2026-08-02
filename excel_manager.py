@@ -1,208 +1,259 @@
-# excel_manager.py - اضافه کردن متدهای مورد نیاز
+# excel_manager.py
 import os
-from pathlib import Path
-from openpyxl import Workbook, load_workbook
-from openpyxl.utils import get_column_letter
-from config import Config
+import sys
+import pandas as pd
+import numpy as np
+from datetime import datetime, timedelta
+from config import DATA_DIR, CACHE_DURATION_MINUTES
+from utils import get_fund_excel_path
 
+# تنظیم encoding برای خروجی
+import io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 
 class ExcelManager:
-    """مدیریت فایل‌های اکسل در پوشه data"""
-    
     def __init__(self):
-        self.data_folder = Path(Config.DATA_FOLDER)
-        self._ensure_folder()
-        self.columns = Config.COLUMNS
-    
-    def _ensure_folder(self):
-        """اطمینان از وجود پوشه data"""
+        self.cache = {}
+        self.last_read_time = None
+        self.cache_duration = timedelta(minutes=CACHE_DURATION_MINUTES)
+        self.data_dir = DATA_DIR
+        print("[INFO] Excel Manager initialized")
+
+    def _read_excel_file(self, file_path):
+        """خواندن فایل اکسل با ساختار: تاریخ | مبلغ | نسبت | مبلغ | نسبت | ..."""
         try:
-            self.data_folder.mkdir(exist_ok=True)
-            print(f"[OK] پوشه داده: {self.data_folder.absolute()}")
-        except Exception as e:
-            print(f"[ERROR] خطا در ایجاد پوشه data: {e}")
-    
-    def get_file_path(self, fund_name):
-        """دریافت مسیر کامل فایل اکسل یک صندوق"""
-        return self.data_folder / f"{fund_name}.xlsx"
-    
-    def read_fund_data(self, fund_name):
-        """
-        خواندن داده‌های یک صندوق از فایل اکسل
-        برگرداند: لیست دیکشنری‌ها
-        """
-        file_path = self.get_file_path(fund_name)
-        
-        if not file_path.exists():
-            return []
-        
-        try:
-            wb = load_workbook(file_path)
-            ws = wb.active
+            print("[DEBUG] Reading: " + file_path)
             
-            # خواندن هدرها (سطر اول)
-            headers = []
-            for col in range(1, ws.max_column + 1):
-                cell_value = ws.cell(row=1, column=col).value
-                if cell_value:
-                    headers.append(str(cell_value))
+            # خواندن فایل بدون هدر
+            df_raw = pd.read_excel(file_path, header=None)
             
-            # اگر هدرها با ستون‌های مورد نظر مطابقت ندارد، از ستون‌های پیش‌فرض استفاده کن
-            if not headers or len(headers) < len(self.columns):
-                headers = self.columns
+            # پیدا کردن ردیف هدر (جایی که "تاریخ" در ستون اول است)
+            header_idx = None
+            for idx in range(len(df_raw)):
+                if pd.notna(df_raw.iloc[idx, 0]):
+                    val = str(df_raw.iloc[idx, 0]).strip()
+                    if val == 'تاریخ':
+                        header_idx = idx
+                        break
             
-            # خواندن داده‌ها
-            data = []
-            for row in range(2, ws.max_row + 1):
-                record = {}
-                has_data = False
-                for col_idx, header in enumerate(headers, start=1):
-                    if col_idx <= ws.max_column:
-                        value = ws.cell(row=row, column=col_idx).value
-                        if value is not None:
-                            has_data = True
-                        record[header] = value
+            if header_idx is None:
+                print("[ERROR] Header not found")
+                return None
+            
+            print("[DEBUG] Header at row " + str(header_idx))
+            
+            # استخراج نام دارایی‌ها از ردیف قبل از هدر (ردیف 0)
+            asset_names = []
+            for col_idx in range(1, len(df_raw.columns), 2):
+                if col_idx < len(df_raw.iloc[0]):
+                    val = str(df_raw.iloc[0, col_idx]).strip()
+                    if val and val not in ['مبلغ (میلیون ریال)', 'نسبت از کل دارایی', 'nan', '']:
+                        # فقط نام دارایی را ذخیره کن
+                        asset_names.append(val)
+            
+            # اگر نامی پیدا نشد، از نام‌های پیش‌فرض استفاده کن
+            if len(asset_names) == 0:
+                asset_names = ['سهام', 'اوراق_مشارکت', 'واحد_صندوق', 'گواهی_سپرده_کالایی', 
+                               'سپرده_بانکی', 'وجه_نقد', 'سایر_دارایی‌ها', 'پنج_سهم']
+            
+            # حذف کاراکترهای خاص از نام‌ها برای جلوگیری از خطا
+            clean_asset_names = []
+            for name in asset_names:
+                # حذف فاصله‌ها و کاراکترهای خاص
+                clean_name = name.replace(' ', '_').replace('(', '').replace(')', '').replace('،', '')
+                clean_asset_names.append(clean_name)
+            
+            asset_names = clean_asset_names
+            
+            print("[DEBUG] Found " + str(len(asset_names)) + " assets")
+            
+            # داده‌ها از ردیف بعد از هدر
+            data_df = df_raw.iloc[header_idx + 1:].copy()
+            data_df = data_df.dropna(how='all')
+            
+            if len(data_df) == 0:
+                print("[ERROR] No data")
+                return None
+            
+            print("[DEBUG] Found " + str(len(data_df)) + " data rows")
+            
+            # استخراج تاریخ‌ها (ستون 0)
+            dates = []
+            valid_indices = []
+            for idx, val in enumerate(data_df.iloc[:, 0]):
+                if pd.notna(val):
+                    date_str = str(val).strip()
+                    if date_str and date_str != '' and '/' in date_str:
+                        dates.append(date_str)
+                        valid_indices.append(idx)
+            
+            if len(dates) == 0:
+                print("[ERROR] No valid dates")
+                return None
+            
+            print("[DEBUG] Found " + str(len(dates)) + " valid dates")
+            
+            # ساخت دیتافریم
+            result_df = pd.DataFrame()
+            result_df['تاریخ'] = dates
+            
+            # استخراج داده‌های عددی برای هر دارایی
+            for i, asset_name in enumerate(asset_names):
+                amount_col = 1 + (i * 2)
+                if amount_col < len(data_df.columns):
+                    amount_values = []
+                    for idx in valid_indices:
+                        if idx < len(data_df):
+                            val = data_df.iloc[idx, amount_col]
+                            try:
+                                if pd.notna(val):
+                                    if isinstance(val, (int, float)):
+                                        amount_values.append(float(val))
+                                    else:
+                                        clean_val = str(val).replace(',', '').strip()
+                                        amount_values.append(float(clean_val) if clean_val else 0)
+                                else:
+                                    amount_values.append(0)
+                            except:
+                                amount_values.append(0)
+                    
+                    while len(amount_values) < len(dates):
+                        amount_values.append(0)
+                    
+                    result_df[asset_name + '_مبلغ'] = amount_values[:len(dates)]
+                    
+                    percent_col = 2 + (i * 2)
+                    if percent_col < len(data_df.columns):
+                        percent_values = []
+                        for idx in valid_indices:
+                            if idx < len(data_df):
+                                val = data_df.iloc[idx, percent_col]
+                                try:
+                                    if pd.notna(val):
+                                        if isinstance(val, (int, float)):
+                                            percent_values.append(float(val))
+                                        else:
+                                            clean_val = str(val).replace(',', '').strip()
+                                            percent_values.append(float(clean_val) if clean_val else 0)
+                                    else:
+                                        percent_values.append(0)
+                                except:
+                                    percent_values.append(0)
+                        
+                        while len(percent_values) < len(dates):
+                            percent_values.append(0)
+                        
+                        result_df[asset_name + '_درصد'] = percent_values[:len(dates)]
+            
+            # تنظیم تاریخ به عنوان ایندکس
+            try:
+                new_dates = []
+                for d in result_df['تاریخ']:
+                    try:
+                        parts = str(d).split('/')
+                        if len(parts) == 3:
+                            new_dates.append(pd.Timestamp(f"{parts[0]}-{parts[1]}-{parts[2]}"))
+                        else:
+                            new_dates.append(pd.NaT)
+                    except:
+                        new_dates.append(pd.NaT)
                 
-                # فقط رکوردهایی که تاریخ دارند و داده دارند
-                if record.get('تاریخ') and has_data:
-                    data.append(record)
+                result_df['تاریخ'] = new_dates
+                result_df = result_df[result_df['تاریخ'].notna()]
+                result_df = result_df.set_index('تاریخ')
+                result_df = result_df.sort_index()
+            except Exception as e:
+                print("[WARNING] Date conversion: " + str(e))
             
-            # مرتب‌سازی بر اساس تاریخ (جدیدترین اول)
-            data.sort(key=lambda x: str(x.get('تاریخ', '')), reverse=True)
+            print("[SUCCESS] " + str(len(result_df)) + " rows, " + str(len(result_df.columns)) + " columns")
             
-            return data
+            # ذخیره یک نمونه برای دیباگ
+            debug_path = os.path.join(os.path.dirname(file_path), 'debug_output.csv')
+            try:
+                result_df.to_csv(debug_path, encoding='utf-8')
+                print("[DEBUG] Saved to " + debug_path)
+            except:
+                pass
+            
+            return result_df
             
         except Exception as e:
-            print(f"[ERROR] خطا در خواندن فایل {fund_name}: {e}")
+            print("[ERROR] " + str(e))
             import traceback
             traceback.print_exc()
-            return []
-    
-    def write_fund_data(self, fund_name, records):
-        """
-        نوشتن داده‌ها در فایل اکسل
-        records: لیست دیکشنری‌ها
-        """
-        if not records:
+            return None
+
+    def _is_cache_valid(self):
+        if self.last_read_time is None:
             return False
+        return datetime.now() - self.last_read_time < self.cache_duration
+
+    def _reload_cache(self):
+        self.cache = {}
         
-        file_path = self.get_file_path(fund_name)
+        if not os.path.exists(self.data_dir):
+            print("[WARNING] Data dir not found: " + self.data_dir)
+            self.last_read_time = datetime.now()
+            return
         
-        try:
-            wb = Workbook()
-            ws = wb.active
-            
-            # نوشتن هدرها
-            headers = self.columns
-            for col_idx, header in enumerate(headers, start=1):
-                ws.cell(row=1, column=col_idx, value=header)
-            
-            # نوشتن داده‌ها
-            for row_idx, record in enumerate(records, start=2):
-                for col_idx, header in enumerate(headers, start=1):
-                    value = record.get(header)
-                    ws.cell(row=row_idx, column=col_idx, value=value)
-            
-            # تنظیم عرض ستون‌ها
-            for col_idx in range(1, len(headers) + 1):
-                ws.column_dimensions[get_column_letter(col_idx)].width = 15
-            
-            wb.save(file_path)
-            print(f"[SAVE] {fund_name}: {len(records)} رکورد ذخیره شد")
-            return True
-            
-        except Exception as e:
-            print(f"[ERROR] خطا در ذخیره فایل {fund_name}: {e}")
-            return False
-    
-    def append_fund_data(self, fund_name, new_records):
-        """
-        افزودن رکوردهای جدید به فایل اکسل (برای سازگاری با کد قبلی)
-        در روش جدید، کل فایل جایگزین می‌شود
-        """
-        if not new_records:
-            return 0
+        files = [f for f in os.listdir(self.data_dir) 
+                if f.endswith(('.xlsx', '.xls', '.xlsm'))]
         
-        # در روش جدید، کل داده‌ها را می‌نویسیم
-        return self.write_fund_data(fund_name, new_records)
-    
-    def get_latest_date(self, fund_name):
-        """دریافت آخرین تاریخ موجود"""
-        data = self.read_fund_data(fund_name)
-        if data:
-            return data[0].get('تاریخ')
-        return None
-    
-    def get_fund_summary(self, fund_name):
-        """دریافت خلاصه اطلاعات یک صندوق"""
-        data = self.read_fund_data(fund_name)
+        if not files:
+            print("[WARNING] No Excel files")
+            self.last_read_time = datetime.now()
+            return
         
-        if not data:
-            return {
-                'name': fund_name,
-                'total_records': 0,
-                'latest_date': None,
-                'latest_data': None
-            }
+        for filename in files:
+            fund_key = filename.rsplit('.', 1)[0]
+            file_path = os.path.join(self.data_dir, filename)
+            
+            df = self._read_excel_file(file_path)
+            if df is not None and len(df) > 0:
+                self.cache[fund_key] = df
+                print("[OK] Loaded " + fund_key)
+            else:
+                print("[ERROR] Failed " + fund_key)
         
-        return {
-            'name': fund_name,
-            'total_records': len(data),
-            'latest_date': data[0].get('تاریخ') if data else None,
-            'latest_data': data[0] if data else None
-        }
-    
-    def delete_fund_file(self, fund_name):
-        """حذف فایل اکسل"""
-        file_path = self.get_file_path(fund_name)
-        if file_path.exists():
-            file_path.unlink()
-            return True
+        self.last_read_time = datetime.now()
+
+    def get_fund_data(self, fund_key, sheet_name=None):
+        if not self._is_cache_valid():
+            self._reload_cache()
+        
+        if fund_key not in self.cache:
+            file_path = get_fund_excel_path(fund_key)
+            if file_path and os.path.exists(file_path):
+                df = self._read_excel_file(file_path)
+                if df is not None and len(df) > 0:
+                    self.cache[fund_key] = df
+                else:
+                    return None
+            else:
+                return None
+        
+        return self.cache.get(fund_key)
+
+    def get_all_funds(self):
+        if not self._is_cache_valid():
+            self._reload_cache()
+        return self.cache
+
+    def get_fund_list(self):
+        if not self._is_cache_valid():
+            self._reload_cache()
+        return list(self.cache.keys())
+
+    def reload_fund(self, fund_key):
+        file_path = get_fund_excel_path(fund_key)
+        if file_path and os.path.exists(file_path):
+            df = self._read_excel_file(file_path)
+            if df is not None and len(df) > 0:
+                self.cache[fund_key] = df
+                return True
         return False
-    
-    def export_all_to_excel(self):
-        """خروجی گرفتن از تمام صندوق‌ها در یک فایل"""
-        output_path = self.data_folder / "all_funds_combined.xlsx"
-        
-        wb = Workbook()
-        # حذف شیت پیش‌فرض
-        wb.remove(wb.active)
-        
-        for fund_name in Config.FUNDS.keys():
-            data = self.read_fund_data(fund_name)
-            if data:
-                ws = wb.create_sheet(title=fund_name[:31])  # محدودیت نام شیت
-                
-                # هدرها
-                headers = self.columns
-                for col_idx, header in enumerate(headers, start=1):
-                    ws.cell(row=1, column=col_idx, value=header)
-                
-                # داده‌ها
-                for row_idx, record in enumerate(data, start=2):
-                    for col_idx, header in enumerate(headers, start=1):
-                        ws.cell(row=row_idx, column=col_idx, value=record.get(header))
-        
-        wb.save(output_path)
-        return output_path
-    
-    def create_sample_file(self, fund_name):
-        """ایجاد فایل نمونه برای یک صندوق"""
-        records = [{
-            'تاریخ': '1403/01/01',
-            'ا.سهام': 0,
-            '% سهام': 0,
-            'ا.اوراق': 0,
-            '% اوراق': 0,
-            'ا.صندوق': 0,
-            '% صندوق': 0,
-            'ا.گواهی کالا': 0,
-            '% گواهی': 0,
-            'ا.سپرده': 0,
-            '% سپرده': 0,
-            'ا.نقد': 0,
-            '% نقد': 0,
-            'ا.سایر': 0,
-            '% سایر': 0
-        }]
-        return self.write_fund_data(fund_name, records)
+
+    def clear_cache(self):
+        self.cache = {}
+        self.last_read_time = None
+        print("[INFO] Cache cleared")

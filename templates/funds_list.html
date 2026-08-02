@@ -1,0 +1,114 @@
+<!-- templates/funds_list.html -->
+{% extends "base.html" %}
+
+{% block title %}لیست صندوق‌های سرمایه‌گذاری{% endblock %}
+
+{% block content %}
+<h2>📋 لیست صندوق‌های سرمایه‌گذاری</h2>
+<p style="color: #666; margin-bottom: 20px;">
+    برای هر صندوق، می‌توانید فایل اکسل را از سایت اصلی دانلود کرده و یا فایل دستی خود را آپلود کنید.
+</p>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;">
+    {% for key, fund in funds.items() %}
+    <div class="fund-card" style="border: 1px solid #e0e0e0; border-radius: 10px; padding: 20px; background: #fafafa; transition: transform 0.3s, box-shadow 0.3s;">
+        <h3 style="color: #333; margin-bottom: 10px;">{{ fund.name_persian }}</h3>
+        <p style="color: #888; font-size: 14px; margin-bottom: 15px;">
+            <strong>کلید:</strong> {{ key }}
+        </p>
+        
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            <a href="{{ fund.url }}" target="_blank" class="btn" style="background: #17a2b8; text-align: center;">
+                🔗 دانلود از سایت اصلی
+            </a>
+            
+            <a href="{{ url_for('upload_excel', fund_key=key) }}" class="btn btn-success" style="text-align: center;">
+                📤 آپلود فایل دستی
+            </a>
+            
+            <a href="{{ url_for('show_fund_detail', fund_key=key) }}" class="btn" style="background: #6c757d; text-align: center;">
+                📊 مشاهده جزئیات
+            </a>
+            
+            {% set file_path = utils.get_fund_excel_path(key) if utils else None %}
+            {% if file_path %}
+            <a href="{{ url_for('download_fund_excel', fund_key=key) }}" class="btn btn-info" style="text-align: center;">
+                ⬇️ دانلود فایل آپلود شده
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div style="margin-top: 30px; padding: 20px; background: #e7f3ff; border-radius: 10px;">
+    <h4>💡 راهنمایی:</h4>
+    <ul style="margin-right: 20px; color: #555;">
+        <li>روی «دانلود از سایت اصلی» کلیک کنید تا فایل اکسل را از سایت صندوق دریافت کنید.</li>
+        <li>سپس فایل را در سیستم خود ذخیره کرده و از طریق «آپلود فایل دستی» آن را در سیستم بارگذاری کنید.</li>
+        <li>پس از آپلود، داده‌های صندوق به‌روزرسانی می‌شوند.</li>
+    </ul>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+    /* استایل‌های مربوط به کارت‌های صندوق */
+    .fund-card {
+        border: 1px solid #e0e0e0;
+        border-radius: 10px;
+        padding: 20px;
+        background: #fafafa;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        cursor: default;
+    }
+    
+    .fund-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        border-color: #667eea;
+    }
+    
+    /* بهبود دکمه‌ها */
+    .btn {
+        display: inline-block;
+        padding: 10px 20px;
+        color: white;
+        text-decoration: none;
+        border-radius: 5px;
+        border: none;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 14px;
+    }
+    
+    .btn:hover {
+        opacity: 0.85;
+        transform: scale(1.02);
+    }
+    
+    .btn-success {
+        background: #28a745;
+    }
+    
+    .btn-success:hover {
+        background: #218838;
+    }
+    
+    .btn-info {
+        background: #17a2b8;
+    }
+    
+    .btn-info:hover {
+        background: #138496;
+    }
+    
+    .btn-danger {
+        background: #dc3545;
+    }
+    
+    .btn-danger:hover {
+        background: #c82333;
+    }
+</style>
+{% endblock %}
